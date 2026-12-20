@@ -1,0 +1,286 @@
+# Measurement parameters and judgment register for the illustrative holder.
+# See docs/accounting.md for the scope and assumptions.
+
+[measurement]
+effective_from = "2023-01-01"
+# Costs of disposal in the IAS 36 recoverable amount (fair value less costs of
+# disposal, policy call 1), as a share of fair value.
+disposal_cost = "0.001"
+disposal_cost_source = "okx.com/fees: regular user spot taker fee 0.100%, read 30 Nov 2026"
+# For books kept in USD, priced from Coinbase: Coinbase Advanced's taker fee.
+# Coinbase shows its fee table only to a signed-in account, so this is the
+# illustrative default (a company with its own fee tier
+# sets that instead);
+# trades between dollars and dollar stablecoins (USDT-USD, USDT-USDC) are on
+# Coinbase's separate stablecoin schedule at no fee, so they cost nothing here.
+coinbase_disposal_cost = "0.006"
+coinbase_dollar_pair_cost = "0"
+coinbase_disposal_cost_source = "Coinbase Advanced taker fee 0.60%: illustrative assumption as of 1 Dec 2026; coinbase.com/advanced-fees needs sign-in, not read"
+# USDC in dollar books is priced on Bitstamp's USDC/USD market, so selling it costs Bitstamp's taker fee: its stablecoin rate on
+# USDC pairs, and its standard rate on any other pair.
+bitstamp_stablecoin_cost = "0.0008"
+bitstamp_disposal_cost = "0.004"
+bitstamp_cost_source = "bitstamp.net/fee-schedule, Unified Fee Schedule valid from 1 Dec 2026, read 1 Dec 2026: below USD 10,000 a month, taker 0.080% on FX/stablecoin pairs (USDT and RLUSD excepted), 0.40% standard"
+# Dust: a priced token from an unknown sender worth less than this per
+# transfer, in the functional currency, goes to the dust line at nil
+# (rules row 20; an immaterial simplification, IAS 8.8 / ASC 105-10-05-6).
+dust_threshold = "1.00"
+# A price older than this (no trade on OKX in the minutes before) is still
+# used, and counted as stale in the register.
+stale_after_minutes = 60
+# Cross-check at each reporting date (each year end and the as-of moment):
+# every OKX price behind the period-end values is compared with Chainlink's
+# feed at that date's block (token/USD divided by EUR/USD). A gap above this
+# share of the Chainlink value blocks the close until the price is checked.
+# 2% sits above the feeds' own update thresholds (stETH/USD 1%, ETH/USD 0.5%,
+# EUR/USD 0.15%) plus one venue against an aggregate, so it flags a bad print,
+# not ordinary noise.
+cross_check_tolerance = "0.02"
+
+# The judgment register. `effect` names how the alternative's profit effect
+# is found: an alternative the engine can run on the same events and prices,
+# or "none" with the reason in `effect_note`.
+
+[[judgment]]
+id = "owner"
+basis = "both"
+kind = "judgment"
+title = "Crypto from and to outside addresses"
+policy = "Crypto received from an address outside the company is an owner's contribution at fair value, credited to equity; crypto the company sends to one is a distribution to the owner. An assumption of the illustrative company, because every public wallet starts with crypto from outside."
+alternative = "A real company names each counterparty: a customer receipt or a supplier payment is income or expense, and a loan is a liability."
+reference = "Rules row 20; IAS 1.106(d)(iii)"
+effect = "none"
+effect_note = "Not a measurement choice: it decides the account, which depends on who the counterparty is."
+
+[[judgment]]
+id = "distribution_fair_value"
+basis = "both"
+kind = "judgment"
+title = "Distributions at fair value"
+policy = "A distribution to the owner is measured at the coins' fair value, with the difference to their carrying amount in profit or loss on its own line."
+alternative = "Carrying amount, with no gain: IFRIC 17.5 and ASC 845-10-15-4(b) exclude transfers under common control, as a sole owner's are, so fair value is a policy."
+reference = "IFRIC 17.11-15 and ASC 845-10-30-1, by analogy"
+effect = "distribution_at_carrying"
+
+[[judgment]]
+id = "okx_market"
+currency = "EUR"
+basis = "both"
+kind = "judgment"
+title = "OKX as the market"
+policy = "The company is assumed to have access to OKX, and prices come from OKX's one-minute candles rather than from the DEXs it actually trades on."
+alternative = "The company's main DEX as its principal market."
+reference = "IFRS 13.16-19; ASC 820-10-35-5"
+effect = "none"
+effect_note = "Requires a second price source outside the current data set."
+
+[[judgment]]
+id = "eur_pairs"
+currency = "EUR"
+basis = "both"
+kind = "judgment"
+title = "The EUR pairs"
+policy = "Prices come straight from OKX's EUR pairs (ETH-EUR, USDC-EUR, USDT-EUR, LINK-EUR), and stETH and AAVE through STETH-USDT or AAVE-USDT and USDT-EUR (AAVE-EUR started only in March 2024). These pairs trade thinly, so a price is the last trade before the event."
+alternative = "ETH-USDT and LINK-USDT, the markets with the most activity, converted into euros."
+reference = "IFRS 13.16-17"
+effect = "none"
+effect_note = "Requires a second price source outside the current data set."
+
+[[judgment]]
+id = "coinbase_market"
+currency = "USD"
+basis = "both"
+kind = "judgment"
+title = "Coinbase as the market"
+policy = "The company is assumed to trade on Coinbase, which quotes in dollars and serves US companies, and prices come from Coinbase's one-minute candles rather than from the DEXs it actually trades on."
+alternative = "The company's main DEX as its principal market."
+reference = "IFRS 13.16-19; ASC 820-10-35-5"
+effect = "none"
+effect_note = "Requires a second price source outside the current data set."
+
+[[judgment]]
+id = "usd_pairs"
+currency = "USD"
+basis = "both"
+kind = "judgment"
+title = "The dollar markets"
+policy = "Prices come straight from Coinbase's dollar markets (ETH-USD, USDT-USD, LINK-USD, AAVE-USD). USDC has its own rate to the dollar, not one for one: Coinbase converts it at par but has no USDC-USD market, so USDC is priced from its own dollar market on Bitstamp, USDC/USD, which also priced the March 2023 depeg. stETH, which Coinbase doesn't list, is priced from its own market on OKX, STETH-USDT, at Coinbase's USDT-USD. A price is the last trade before the event; a market with no trade in the hour before is Level 2."
+alternative = "USDC at one dollar, the rate at which Coinbase converts it for its customers."
+reference = "IFRS 13.16-17, 13.77; ASC 820-10-35-5"
+effect = "none"
+effect_note = "Requires a second price source outside the current data set."
+
+[[judgment]]
+id = "wrapped_bitcoin"
+currency = "EUR"
+basis = "both"
+kind = "judgment"
+needs = ["0x2260fac5e5542a773aa44fbcfedf7c193bc2c599", "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf"]
+title = "Wrapped Bitcoin at Bitcoin's price"
+policy = "WBTC and cbBTC, which no OKX market trades, are measured at OKX's BTC-EUR price, one Bitcoin per token: a quoted price for a similar asset, so Level 2. The illustrative classification assumes no enforceable right to underlying Bitcoin. Verify ownership and issuer terms separately. At each reporting date the price is checked against Chainlink's WBTC / BTC and cbBTC / USD feeds, and a gap above the tolerance blocks the close."
+alternative = "Each token's own main market, a DEX pool (IFRS 13.17), or leaving them unpriced, so that any one booked blocks the close."
+reference = "IFRS 13.81-83; ASC 820-10-35-48"
+effect = "none"
+effect_note = "Requires a second price source outside the current data set."
+
+[[judgment]]
+id = "wrapped_bitcoin_usd"
+currency = "USD"
+basis = "both"
+kind = "judgment"
+needs = ["0x2260fac5e5542a773aa44fbcfedf7c193bc2c599", "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf"]
+title = "Wrapped Bitcoin at Bitcoin's price"
+policy = "WBTC and cbBTC, which no Coinbase market trades, are measured at Coinbase's BTC-USD price, one Bitcoin per token: a quoted price for a similar asset, so Level 2. The illustrative classification assumes no enforceable right to underlying Bitcoin. Verify ownership and issuer terms separately. At each reporting date the price is checked against Chainlink's WBTC / BTC and cbBTC / USD feeds, and a gap above the tolerance blocks the close."
+alternative = "Each token's own main market, a DEX pool (IFRS 13.17), or leaving them unpriced, so that any one booked blocks the close."
+reference = "IFRS 13.81-83; ASC 820-10-35-48"
+effect = "none"
+effect_note = "Requires a second price source outside the current data set."
+
+[[judgment]]
+id = "converted_price_level_usd"
+currency = "USD"
+basis = "both"
+kind = "judgment"
+needs = ["0xae7ab96520de3a18e5e111b5eaab095312d7fe84", "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"]
+title = "Fair-value level of converted prices"
+policy = "USDC, priced on its own dollar market (Bitstamp's USDC/USD), is Level 1 when that market traded in the hour before, and Level 2 otherwise. stETH and wstETH are always Level 2: stETH's only market is on OKX, which the company doesn't use for dollars, so its quote there is an observable input rather than the company's own market."
+alternative = "Level 2 for USDC always, because Bitstamp isn't the exchange the company trades its other tokens on."
+reference = "IFRS 13.72-90; ASC 820-10-35"
+effect = "none"
+effect_note = "No effect on profit: it changes the fair-value level disclosed."
+
+[[judgment]]
+id = "converted_price_level"
+currency = "EUR"
+basis = "both"
+kind = "judgment"
+needs = ["0xae7ab96520de3a18e5e111b5eaab095312d7fe84", "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", "0x7fc66500c84a76ad7e9c93437bfc5ac33e2ddae9"]
+title = "Fair-value level of prices converted through USDT"
+policy = "A price converted through a stablecoin pair (stETH and AAVE through STETH-USDT or AAVE-USDT and USDT-EUR) is Level 1 when both legs are active quotes."
+alternative = "Level 2, because the two quotes are multiplied through a crypto asset."
+reference = "IFRS 13.72-90; ASC 820-10-35"
+effect = "none"
+effect_note = "No effect on profit: it changes the fair-value level disclosed."
+
+[[judgment]]
+id = "cost_model"
+basis = "ifrs"
+kind = "policy"
+title = "IAS 38 cost model"
+policy = "All crypto is held at cost less impairment under IAS 38, with an indefinite useful life and no amortisation; impairment is tested at each year end against fair value less costs of disposal, and reversed up to the original cost."
+alternative = "The revaluation model, with gains in other comprehensive income."
+reference = "IAS 38.72-87, 38.107-110; IAS 36.117"
+effect = "none"
+effect_note = "Not computed: revaluation needs an active fiat market per class and an OCI line, outside the Lite version."
+
+[[judgment]]
+id = "conversion_ifrs"
+basis = "ifrs"
+kind = "judgment"
+title = "Conversions keep the carrying amount (IFRS)"
+policy = "Staking ETH for stETH, wrapping stETH and supplying crypto to Aave carry the carrying amount into the new token: the change in cash flows isn't significant against the fair values exchanged, so no gain."
+alternative = "An exchange at fair value, booking a gain on each conversion."
+reference = "IAS 38.45-47; policy call 2"
+effect = "ifrs_conversion_at_fair_value"
+
+[[judgment]]
+id = "conversion_us"
+basis = "us_gaap"
+kind = "judgment"
+title = "Liquid staking and lending deposits pass control (US GAAP)"
+policy = "Staking ETH for stETH and supplying crypto to Aave transfer control, so the coins given up are derecognised with a gain; stETH is an ASC 350-30 intangible at cost and an Aave deposit a crypto receivable at the fair value of the units owed."
+alternative = "FASB's tentative encumbered model: nothing is derecognised, and the coins stay at fair value, marked as encumbered."
+reference = "ASC 610-20-25-6 and 606-10-25-30; KPMG Handbook Q8.3.20; PwC CA 3.4; policy call 2"
+effect = "us_encumbered"
+
+[[judgment]]
+id = "steth_impairment_trigger"
+basis = "us_gaap"
+kind = "judgment"
+needs = ["0xae7ab96520de3a18e5e111b5eaab095312d7fe84", "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0"]
+title = "Impairment trigger for stETH and wstETH (US GAAP)"
+policy = "An ASC 350-30 holding is written down when a daily closing price falls below its carrying amount per unit, to that price, and never written back up."
+alternative = "The period-end price only."
+reference = "ASC 350-30-35-18 to 35-20; policy call 9"
+effect = "us_impairment_at_period_end"
+
+[[judgment]]
+id = "gas"
+basis = "both"
+kind = "policy"
+title = "Gas on acquisitions is capitalised"
+policy = "The network fee of a swap is added to the cost of the token acquired; on transfers, wraps, approvals, protocol deposits and withdrawals, borrowing and repaying, and failed transactions it is an expense. The ETH spent is a disposal at fair value."
+alternative = "Expense all gas."
+reference = "IAS 38.27(b), 38.29-30; ASC 350-30-30-1; policy call 4"
+effect = "expense_all_gas"
+
+[[judgment]]
+id = "average_cost"
+basis = "both"
+kind = "policy"
+title = "Weighted average cost"
+policy = "Moving weighted average per pool, across all the company's wallets, the same formula on both bases. WETH is its own pool: a separate token with its own contract and risks, not ETH."
+alternative = "First in, first out."
+reference = "IAS 2.25 by analogy; ASC 350-60-50-2(a); policy call 7"
+effect = "none"
+effect_note = "Not computed yet: first in, first out needs lot-level costs, kept from milestone 4."
+
+[[judgment]]
+id = "borrowing"
+basis = "both"
+kind = "judgment"
+needs = ["aave-debt"]
+title = "Aave borrowing at the fair value of the units owed"
+policy = "An obligation to return crypto isn't a financial liability. IFRS measures it at the current fair value of the units owed, by analogy to IAS 37.36; US GAAP as a debt host plus an embedded crypto-price derivative. Both carry the same amount, with interest at daily fair value."
+alternative = "Unsettled under both: whether the US GAAP fair value option could apply to the host after bifurcation is open."
+reference = "IAS 37.36 by analogy; ASC 815-15; KPMG Handbook chapter 8; PwC CA 3.4; rules row 8"
+effect = "none"
+effect_note = "Both bases carry the same amount, so there is no difference to show."
+
+[[judgment]]
+id = "stablecoins"
+currency = "EUR"
+basis = "both"
+kind = "judgment"
+needs = ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", "0xdac17f958d2ee523a2206206994597c13d831ec7"]
+title = "USDC and USDT are crypto, not cash"
+policy = "Assuming no enforceable underlying claim after a holder-specific rights assessment, the prototype treats USDC and USDT as IAS 38 intangibles at euro cost under IFRS, impaired when the euro rises, and in ASC 350-60 at fair value under US GAAP."
+alternative = "An enforceable cash claim requires reassessment under IFRS 9 and applicable US GAAP. Direct redemption access alone does not settle classification."
+reference = "Policy call 6; ASC 350-60-15-1(b)"
+effect = "none"
+effect_note = "Requires review of holder rights and issuer terms."
+
+[[judgment]]
+id = "stablecoins_usd"
+currency = "USD"
+basis = "both"
+kind = "judgment"
+needs = ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", "0xdac17f958d2ee523a2206206994597c13d831ec7"]
+title = "USDC and USDT are crypto, not cash"
+policy = "Assuming no enforceable underlying claim after a holder-specific rights assessment, the prototype treats USDC and USDT as IAS 38 intangibles at dollar cost under IFRS, and in ASC 350-60 at fair value under US GAAP. In dollar books their price moves only when they leave the peg, so an IFRS impairment arises only then."
+alternative = "An enforceable cash claim requires reassessment under IFRS 9 and applicable US GAAP. Direct redemption access alone does not settle classification."
+reference = "Policy call 6; ASC 350-60-15-1(b)"
+effect = "none"
+effect_note = "Requires review of holder rights and issuer terms."
+
+[[judgment]]
+id = "dust"
+basis = "both"
+kind = "policy"
+title = "Dust from unknown senders"
+policy = "A priced token worth less than {currency} 1 a transfer, from a sender outside the company, goes to the dust line at nil rather than being booked as an owner's contribution."
+alternative = "An owner's contribution at fair value."
+reference = "IAS 8.8; ASC 105-10-05-6; rules row 20"
+effect = "none"
+effect_note = "Below {currency} 1 a transfer; the close pack gives the number of such transfers in the period (none if there were none)."
+
+[[judgment]]
+id = "asu_2023_08"
+basis = "us_gaap"
+kind = "judgment"
+title = "ASU 2023-08 adopted early"
+policy = "Applied from 1 Jan 2023. The company had never issued statements and held no crypto before its first wallet activity, so the cumulative effect is nil and no transition is booked."
+alternative = "Adoption from 1 Jan 2025, its effective date."
+reference = "ASC 350-60-65-1"
+effect = "none"
+effect_note = "Nil on 2026 profit. Adopted on 1 Jan 2025 instead, the difference between the fair value and the carrying amount of the crypto held on that date would have gone to opening retained earnings."

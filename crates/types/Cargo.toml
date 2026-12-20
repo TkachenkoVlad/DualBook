@@ -1,0 +1,15 @@
+[package]
+name = "dualbook-types"
+description = "The screen data agreement: what each screen shows, shared by the engine and the screens"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+rust_decimal.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

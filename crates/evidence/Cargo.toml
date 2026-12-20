@@ -1,0 +1,12 @@
+[package]
+name = "dualbook-evidence"
+description = "The evidence file: every input kept byte for byte, add-only, hash-chained"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rusqlite = { version = "0.43", features = ["bundled"] }
+sha2 = "0.10"
+chrono = { workspace = true, features = ["clock"] }

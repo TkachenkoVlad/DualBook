@@ -1,0 +1,150 @@
+# DualBook rules: the chart of accounts that the trial balance and the
+# ERP-ready journal file use.
+#
+# One code per kind of account. Accounts held per token take the token's
+# symbol as a sub-account, such as 1100-ETH or 2100-USDT (borrowings take the
+# borrowed token's symbol). An ERP
+# maps these codes to its own chart in its import; DualBook never posts.
+#
+# key: the engine's account (crates/engine/src/real/measure.rs, Account)
+
+[[account]]
+key = "holding"
+code = "1100"
+name = "Crypto assets"
+
+[[account]]
+key = "aave_deposit"
+code = "1150"
+name = "Aave deposits (aTokens)"
+
+[[account]]
+key = "deposit"
+code = "1200"
+name = "Deposits with other protocols"
+
+# A token on no price list got in an answered swap, at the fair value given
+# for it, until it is given up; the sub-account
+# is what the token calls itself. One still held at the period end blocks the
+# close.
+[[account]]
+key = "unpriced"
+code = "1250"
+name = "Crypto assets with no price, at cost"
+
+[[account]]
+key = "suspense"
+code = "1900"
+name = "Not booked yet (suspense)"
+
+[[account]]
+key = "borrowing"
+code = "2100"
+name = "Crypto borrowings"
+
+[[account]]
+key = "embedded_derivative"
+code = "2150"
+name = "Embedded derivative in crypto borrowings"
+
+[[account]]
+key = "owner_contributions"
+code = "3100"
+name = "Owner contributions"
+
+[[account]]
+key = "distributions"
+code = "3200"
+name = "Distributions to the owner"
+
+# Profit or loss and distributions before the period, closed into equity: the
+# trial balance shows only the period's results and distributions. Earlier
+# distributions are charged to retained earnings up to what they held,
+# positive, when paid, and the rest to owner contributions (3100), as a
+# return of contributions.
+[[account]]
+key = "retained_earnings"
+code = "3300"
+name = "Retained earnings (results before the period, less distributions charged to them)"
+
+[[account]]
+key = "staking_income"
+code = "4100"
+name = "Staking rewards"
+
+[[account]]
+key = "lending_income"
+code = "4200"
+name = "Lending income"
+
+[[account]]
+key = "protocol_income"
+code = "4300"
+name = "Income from other protocols"
+
+[[account]]
+key = "gain_on_disposal"
+code = "4400"
+name = "Gain or loss on disposal"
+
+# US GAAP only: stETH and wstETH (ASC 350-30) given up, apart from the
+# ASC 350-60 gains in 4400 (ASC 350-60-45-2).
+[[account]]
+key = "gain_on_derecognition"
+code = "4410"
+name = "Gain or loss on derecognising stETH and wstETH (ASC 350-30)"
+
+[[account]]
+key = "gain_on_distribution"
+code = "4500"
+name = "Gain or loss on distribution"
+
+[[account]]
+key = "scam_proceeds"
+code = "4600"
+name = "Other income: scam-list tokens sold"
+
+[[account]]
+key = "fair_value_remeasurement"
+code = "4700"
+name = "Fair value remeasurement"
+
+[[account]]
+key = "receivable_remeasurement"
+code = "4710"
+name = "Remeasurement of crypto receivables"
+
+[[account]]
+key = "borrowing_remeasurement"
+code = "4720"
+name = "Remeasurement of crypto borrowings"
+
+[[account]]
+key = "impairment_loss"
+code = "6100"
+name = "Impairment losses"
+
+[[account]]
+key = "impairment_reversal"
+code = "6110"
+name = "Impairment reversals"
+
+[[account]]
+key = "units_lost"
+code = "6200"
+name = "Units lost (rounding and slashing)"
+
+[[account]]
+key = "network_fees"
+code = "6300"
+name = "Network fees"
+
+[[account]]
+key = "network_fees_failed"
+code = "6310"
+name = "Network fees on failed transactions"
+
+[[account]]
+key = "finance_cost"
+code = "6400"
+name = "Finance cost"

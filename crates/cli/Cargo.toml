@@ -1,0 +1,21 @@
+[package]
+name = "dualbook-cli"
+description = "The DualBook command-line tool, on the same engine as the app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "dualbook"
+path = "src/main.rs"
+
+[dependencies]
+dualbook-types.workspace = true
+dualbook-engine.workspace = true
+dualbook-evidence.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+dirs = "6"
+rust_xlsxwriter = "0.105.0"
+calamine = "0.39.0"

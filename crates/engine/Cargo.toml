@@ -1,0 +1,22 @@
+[package]
+name = "dualbook-engine"
+description = "The DualBook engine: everything the screens show comes from here"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+dualbook-types.workspace = true
+dualbook-evidence.workspace = true
+dualbook-chain.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rust_decimal.workspace = true
+chrono = { workspace = true, features = ["clock"] }
+sha2 = "0.10"
+toml = "1"
+num-bigint = "0.4"
+num-traits = "0.2"
+# Time zones for the company's cut-off; already in the lock file.
+jiff = "1"

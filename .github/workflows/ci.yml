@@ -1,0 +1,66 @@
+name: DualBook
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  accounting:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: rustup update stable --no-self-update
+      - run: rustup component add --toolchain stable rustfmt clippy
+      - run: cargo +stable fmt --all -- --check
+      - name: Check desktop, workspace and tag versions
+        run: |
+          version=$(jq -er '.version' app/src-tauri/tauri.conf.json)
+          cargo +stable metadata --locked --no-deps --format-version 1 |
+            jq -e --arg version "$version" 'all(.packages[]; .version == $version)'
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+      - run: cargo +stable test --locked
+      - run: cargo +stable clippy --locked --all-targets -- -D warnings
+      - name: Reproduce the published journals and equity bridge
+        run: |
+          cargo +stable run --locked --quiet -p dualbook-engine --example staking > target/staking.md
+          diff -u docs/staking.md target/staking.md
+      - run: rustup target add --toolchain stable wasm32-unknown-unknown
+      - run: cargo +stable clippy --locked -p dualbook-ui --target wasm32-unknown-unknown -- -D warnings
+
+  desktop:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: rustup update stable --no-self-update
+      - run: rustup component add --toolchain stable clippy
+      - run: sh scripts/build-classifier.sh
+      - run: sh scripts/verify-macos.sh --helper-only
+      - run: cargo +stable test --locked -p dualbook-app
+      - run: cargo +stable clippy --locked -p dualbook-app --all-targets -- -D warnings
+
+  beta-release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.')
+    needs: [accounting, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the tested beta as a source pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease \
+            --title "DualBook $GITHUB_REF_NAME" \
+            --notes "Explore Ethereum accounting under IFRS and US GAAP with local AI on macOS.
+
+          This beta includes source code. Follow the [build instructions]($GITHUB_SERVER_URL/$GH_REPO/tree/$GITHUB_REF_NAME#build-the-macos-app) or [run the Rust example]($GITHUB_SERVER_URL/$GH_REPO/tree/$GITHUB_REF_NAME#try-it-with-rust).
+
+          For education and demonstration. Have a qualified accountant review the output before using it in financial reporting."

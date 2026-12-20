@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/types",
+    "crates/evidence",
+    "crates/chain",
+    "crates/engine",
+    "crates/cli",
+    "app/src-tauri",
+    "app/ui",
+]
+# Plain builds and tests require only Rust. The desktop build also needs
+# the Swift classifier and the WebAssembly frontend.
+default-members = [
+    "crates/types",
+    "crates/evidence",
+    "crates/chain",
+    "crates/engine",
+    "crates/cli",
+]
+
+[workspace.package]
+version = "0.1.0-beta.2"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+dualbook-types = { path = "crates/types" }
+dualbook-engine = { path = "crates/engine" }
+dualbook-evidence = { path = "crates/evidence" }
+dualbook-chain = { path = "crates/chain" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rust_decimal = "1"
+chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }

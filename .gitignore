@@ -1,0 +1,23 @@
+/target
+/app/ui/dist
+/app/src-tauri/gen
+.DS_Store
+
+# Local credentials and accounting data
+.ssh/
+id_ed25519*
+.env
+.env.*
+!.env.example
+etherscan-key
+etherscan_key.txt
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.db
+*.db-*
+/books/
+/close/
+/export/
+/holdout*/
+/labelling-*/

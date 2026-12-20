@@ -1,0 +1,313 @@
+# On-device protocol classification and permitted accounting answers.
+# docs/evaluation.md records the historical split, labels and limitations.
+# The helper sees names only. Review-only receipts bypass classification.
+#
+# books:   what the books do with the answer once it is accepted
+#   rule      an event type the rules already have, booked by the same code
+#   blocks    recognised, but no rule in the Lite version: held in suspense,
+#             the close waits for it (as today)
+# auto:    whether the AI may book it with no question, once enough sampled
+#          runs agree (its bar, `min_agreement`) and the code check below
+#          passes; an answer with no bar of its own is asked instead (since
+#          2 Dec 2026 only swaps have one)
+# check:   what code verifies before an answer can be booked
+#
+# How the answer is reached (30 Nov, after the practice set): the model does
+# the part a language model is good at, and code does the exact part.
+# 1. The model reads the names only (the contract called, its function, the
+#    contracts tokens went to or came from, the other contracts that emitted
+#    events; no amounts) and says what kind of protocol the wallet dealt
+#    with: one of the kinds below, five sampled runs at a fixed temperature.
+# 2. Code reads what moved, exactly: whether the wallet gave tokens, got
+#    tokens, its Aave-style debt went up or down, a receipt token was minted to
+#    it or burned from it.
+# 3. The first row of the map below that fits gives the answer. Confidence is
+#    how many runs agreed on the kind. A kind with no fitting row is "unsure",
+#    so the case is asked.
+[prompt]
+runs = 5
+temperature = 0.8
+instructions = '''
+You read the names in one Ethereum transaction and say what kind of protocol the wallet dealt with. Judge first by the contract the wallet called and its function; the other names only help. Use what you know about these protocols.
+'''
+
+[[kind]]
+id = "bridge"
+meaning = "the wallet sends tokens to another chain, or receives them from one: a bridge, a cross-chain messenger or a cross-chain swap (Bridge, SpokePool, Across, Relay, Depository, Inbox, Portal, RootChainManager, DlnSource or deBridge, Stargate, LayerZero Endpoint or OFT send, Circle TokenMessenger or depositForBurn, Socket, LI.FI, Mayan, Wormhole)"
+
+[[kind]]
+id = "exchange"
+meaning = "the contract called is a swap router or aggregator and the wallet traded one token for another (UniversalRouter, Router, Aggregator, Settler, 1inch, 0x, ParaSwap or Velora, CoW, Pendle swaps). A PoolManager that only appears among the other contracts is the pool a router traded through"
+
+[[kind]]
+id = "liquidity_position"
+meaning = "the contract called manages a liquidity provider's position: the wallet adds or removes liquidity or collects fees (NonfungiblePositionManager, PositionManager, mint, increaseLiquidity, decreaseLiquidity, collect, addLiquidity, removeLiquidity, an LP or position token)"
+
+[[kind]]
+id = "lending"
+meaning = "a lending market (supply, borrow, repay, withdraw; Aave, Spark, Compound or Comet, Morpho, Euler and the like)"
+
+[[kind]]
+id = "vault_or_staking"
+meaning = "a vault or staking contract that holds tokens for the wallet and gives a receipt or a claim (Vault, Staking, ERC4626 deposit, stake, restaking, liquid staking such as Lido, ether.fi or Rocket Pool, whose staking pool may be called LiquidityPool)"
+
+[[kind]]
+id = "token"
+meaning = "just a token contract: the wallet sent a token straight to an address"
+
+[[kind]]
+id = "wallet"
+meaning = "someone's wallet contract (Safe, smart account, LightAccount, Kernel)"
+
+[[kind]]
+id = "nft"
+meaning = "an NFT collection or marketplace"
+
+[[kind]]
+id = "distributor"
+meaning = "an airdrop or reward distributor (Merkle, Distributor, claim)"
+
+[[kind]]
+id = "unknown"
+meaning = "the names don't say"
+
+# kind + what moved -> answer. `when`: debt_up, debt_down (an Aave-style debt
+# token minted to or burned from the wallet), gave_only, got_only,
+# gave_and_got (ignoring receipt tokens minted to or burned from the wallet),
+# minted (a receipt minted to the wallet), burned (one burned from it),
+# gave_and_minted (tokens out, a receipt in, nothing else in), got_and_burned
+# (tokens in, a receipt out, nothing else out), any. `function`, when given:
+# the row fits only if the function called starts with one of these names.
+# The first row that fits wins; none fits -> unsure.
+# Round 2 (30 Nov), after the first blind holdout was used to improve it.
+
+# Booking: an AI answer is booked without asking only when at least its bar
+# of runs agree on the kind, the answer is one the rules book with `auto`,
+# and the code check passes. Each auto answer's bar is set from the blind
+# holdout (`min_agreement` on the answer); without one, the default here,
+# above the number of runs, means never.
+[booking]
+min_agreement = 6
+# A withdrawal may bring back at most this share more than was deposited
+# (the excess is income); beyond it the case is asked, because a withdrawal
+# can't explain it (on Compound, borrowing looks like a withdrawal).
+max_withdrawal_gain = "0.10"
+# An answer's bar is the lowest agreement at which, on the holdout's first
+# half, the lower end of the 95% interval of the AI's precision on that answer
+# is at least this.
+min_precision_lower_bound = "0.90"
+
+# Tokens came back on this chain: a swap through a cross-chain router, not a bridge.
+[[map]]
+kind = "bridge"
+when = "gave_and_got"
+answer = "swap"
+
+# A receipt came back: a deposit (a vault behind a bundler), not a bridge.
+[[map]]
+kind = "bridge"
+when = "gave_and_minted"
+answer = "deposit"
+
+[[map]]
+kind = "bridge"
+when = "any"
+answer = "bridge"
+
+[[map]]
+kind = "exchange"
+when = "gave_and_got"
+answer = "swap"
+
+[[map]]
+kind = "liquidity_position"
+when = "any"
+answer = "liquidity"
+
+[[map]]
+kind = "lending"
+when = "debt_up"
+answer = "borrow"
+
+[[map]]
+kind = "lending"
+when = "debt_down"
+answer = "repay"
+
+# A receipt given up for tokens: a withdrawal.
+[[map]]
+kind = "lending"
+when = "got_and_burned"
+answer = "withdrawal"
+
+# Tokens out of a lending market with no receipt given up: a loan (Compound v3 and Aave v4 keep debt without a token).
+[[map]]
+kind = "lending"
+when = "got_only"
+answer = "borrow"
+
+[[map]]
+kind = "lending"
+when = "gave_and_minted"
+answer = "deposit"
+
+[[map]]
+kind = "lending"
+when = "gave_only"
+answer = "repay"
+function = ["repay"]
+
+[[map]]
+kind = "lending"
+when = "gave_only"
+answer = "deposit"
+function = ["supply", "deposit", "mint"]
+
+# A deposit needs a receipt back; tokens out with nothing back are asked.
+[[map]]
+kind = "vault_or_staking"
+when = "gave_and_minted"
+answer = "deposit"
+
+[[map]]
+kind = "vault_or_staking"
+when = "burned"
+answer = "withdrawal"
+
+[[map]]
+kind = "vault_or_staking"
+when = "got_only"
+answer = "yield"
+
+[[map]]
+kind = "token"
+when = "gave_only"
+answer = "transfer_out"
+
+[[map]]
+kind = "wallet"
+when = "gave_only"
+answer = "transfer_out"
+
+[[map]]
+kind = "nft"
+when = "any"
+answer = "nft"
+
+[[map]]
+kind = "distributor"
+when = "got_only"
+answer = "claim"
+
+
+# The scope (Lite, AI) names what the AI can book: an unmapped fork of a
+# mapped protocol, a flow to or from an unknown contract (a deposit or
+# withdrawal at the carrying amount, a swap, or yield), or a swap whose legs
+# the generic rule can't pair. Everything else it can only recognise.
+
+[[answer]]
+id = "swap"
+label = "Swap: one token given for another"
+meaning = "Tokens exchanged at a market: a DEX, an aggregator or a router, including swaps of wrapper or receipt tokens the generic rule can't pair."
+books = "rule"
+auto = true
+# All five runs must agree on the tested build. The historical reporting
+# sample had 121/125 label matches before settlement and 15/200 eligible
+# cases. Labels were generated by another model without human validation.
+# Both tokens must be priced for automatic booking. Human settlement may
+# accept one unpriced token under the checks specified below.
+min_agreement = 5
+# The model the bar was measured on: every verdict of the swap test (400
+# cases, 30 Nov 2026) came from this build. An answer from any other model
+# (after a macOS update, say) is asked instead, until a test on it sets its
+# own bar.
+tested_model = "Apple on-device model (SystemLanguageModel.default), macOS Version 27.2.1 (Build 26B131)"
+check = "Exactly one token out and one in, the received token not minted in the transaction, both priced for the AI to book alone. On your answer one may have no price (not an NFT): one bought is held at the fair value of the priced token given; one given up must have come in such a swap or for nothing (then what it brings is income)."
+
+[[answer]]
+id = "deposit"
+label = "Deposit into a protocol"
+meaning = "Tokens placed in a contract that keeps them for the entity: a vault, a lending market, a staking contract. The entity can take them back."
+books = "rule"
+auto = true
+check = "Priced tokens out, nothing priced back (a receipt token minted to the wallet may come back). The carrying amount moves to Deposits with protocols DualBook doesn't map, on both bases; one still open at the period end blocks the close, because nothing ties it."
+
+[[answer]]
+id = "withdrawal"
+label = "Withdrawal from a protocol"
+meaning = "Tokens returned from such a contract, with any receipt token given back."
+books = "rule"
+auto = true
+check = "Priced tokens in, nothing out (a receipt token may be burned), and an earlier deposit of the same token with the same contract and counterparty. Up to what is deposited comes back at the deposit's carrying amount; the rest is income at fair value."
+
+[[answer]]
+id = "yield"
+label = "Yield: income from a position"
+meaning = "Interest or rewards paid by a contract where the entity holds a position."
+books = "rule"
+auto = true
+check = "Priced tokens in, nothing out, while a deposit with the same contract and counterparty is open. Income at fair value."
+
+[[answer]]
+id = "borrow"
+label = "Borrowing"
+meaning = "Tokens borrowed from a lending protocol against collateral."
+books = "rule"
+auto = false
+check = "Only for a fork of Aave whose functions and debt index match the original's (the scope's fork test, not built yet); until then asked."
+
+[[answer]]
+id = "repay"
+label = "Repaying a loan"
+meaning = "Tokens paid back to a lending protocol."
+books = "rule"
+auto = false
+check = "As for borrowing."
+
+[[answer]]
+id = "transfer_out"
+label = "Sent to another party"
+meaning = "Tokens sent to someone else's contract wallet (a Safe, a smart account), not to a protocol. Booked like a send to an ordinary address: a distribution to the owner (demo assumption, rules row 20)."
+books = "rule"
+auto = false
+check = "The receiving contract is a wallet (Safe or smart account), not a protocol."
+
+[[answer]]
+id = "liquidity"
+label = "Liquidity provision (LP)"
+meaning = "Tokens into or out of a trading pool: Uniswap, Curve, Balancer and the like."
+books = "blocks"
+auto = false
+check = ""
+
+[[answer]]
+id = "claim"
+label = "Airdrop or reward claim"
+meaning = "Tokens claimed from a distributor where the entity has no position."
+books = "blocks"
+auto = false
+check = ""
+
+[[answer]]
+id = "bridge"
+label = "Bridge to another chain"
+meaning = "Tokens sent to a bridge, to arrive on another chain."
+books = "blocks"
+auto = false
+check = ""
+
+[[answer]]
+id = "nft"
+label = "NFT bought, sold or minted"
+meaning = "A non-fungible token changed hands or was created."
+books = "blocks"
+auto = false
+check = ""
+
+[[answer]]
+id = "other"
+label = "Something else"
+meaning = "None of the above (say what in the note)."
+books = "blocks"
+auto = false
+check = ""
